@@ -1,0 +1,483 @@
+"use client"
+
+import { DashboardHeader } from "@/components/dashboard-header"
+import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { useData } from "@/lib/data-context"
+import { Trash2, Edit, Plus, Search, X, Eye, User, Phone, Mail, Calendar, Briefcase, FileText } from "lucide-react"
+import { useState } from "react"
+import type { Employee } from "@/lib/types"
+
+export default function EmployeesPage() {
+  const { employees, deleteEmployee, updateEmployee, addEmployee } = useData()
+  const [searchTerm, setSearchTerm] = useState("")
+  const [filterPosition, setFilterPosition] = useState("")
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null)
+  const [isViewMode, setIsViewMode] = useState(true)
+  const [isAddMode, setIsAddMode] = useState(false)
+  const [formData, setFormData] = useState<Employee>({
+    id: "",
+    fullName: "",
+    phone: "",
+    email: "",
+    position: "Labor",
+    dateHired: new Date().toISOString().split("T")[0],
+    dailyRate: 0,
+    status: "active",
+    profilePhoto: null,
+    notes: "",
+  })
+
+  const filtered = employees.filter((emp) => {
+    const matchSearch = emp.fullName.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchPosition = !filterPosition || emp.position === filterPosition
+    return matchSearch && matchPosition
+  })
+
+  const positions = Array.from(new Set(employees.map((e) => e.position)))
+  const POSITIONS = ["Engineer", "Foreman", "Carpenter", "Electrician", "Labor", "Mason", "Welder", "Driver", "Plumber", "Painter"]
+
+  const handleView = (emp: Employee) => {
+    setSelectedEmployee(emp)
+    setFormData(emp)
+    setIsViewMode(true)
+    setIsAddMode(false)
+  }
+
+  const handleEdit = () => {
+    setIsViewMode(false)
+  }
+
+  const handleAddNew = () => {
+    setFormData({
+      id: "",
+      fullName: "",
+      phone: "",
+      email: "",
+      position: "Labor",
+      dateHired: new Date().toISOString().split("T")[0],
+      dailyRate: 0,
+      status: "active",
+      profilePhoto: null,
+      notes: "",
+    })
+    setIsAddMode(true)
+    setIsViewMode(false)
+  }
+
+  const handleSave = () => {
+    if (!formData.fullName || !formData.phone) {
+      alert("Please fill in required fields (Name and Phone)")
+      return
+    }
+
+    if (isAddMode) {
+      const newId = String(Math.max(...employees.map((e) => Number.parseInt(e.id) || 0), 0) + 1)
+      addEmployee({ ...formData, id: newId })
+      setIsAddMode(false)
+    } else if (selectedEmployee) {
+      updateEmployee(formData.id, formData)
+      setSelectedEmployee(formData)
+      setIsViewMode(true)
+    }
+  }
+
+  const handleDelete = (id: string) => {
+    if (confirm("Are you sure you want to delete this employee?")) {
+      deleteEmployee(id)
+      setSelectedEmployee(null)
+      setIsAddMode(false)
+    }
+  }
+
+  const handleChange = (field: keyof Employee, value: string | number) => {
+    setFormData({ ...formData, [field]: value })
+  }
+
+  const closeModal = () => {
+    setSelectedEmployee(null)
+    setIsAddMode(false)
+    setIsViewMode(true)
+  }
+
+  return (
+    <>
+      <DashboardHeader title="Employees" description="Manage your construction team members" />
+
+      {/* Search & Filter Card */}
+      <Card className="border-border bg-card/50 backdrop-blur-sm hover-lift mb-4 sm:mb-6">
+        <CardContent className="p-4 sm:p-5 lg:p-6">
+          <div className="flex flex-col gap-4">
+            <div className="w-full">
+              <label className="text-xs sm:text-sm font-semibold block mb-2">Search Employees</label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-muted-foreground" />
+                <Input
+                  placeholder="Search by name..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 bg-background border-border text-sm h-11"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs sm:text-sm font-semibold block mb-2">Filter by Position</label>
+                <select
+                  value={filterPosition}
+                  onChange={(e) => setFilterPosition(e.target.value)}
+                  className="w-full px-3 py-2.5 h-11 rounded-xl bg-background border border-border text-foreground text-sm font-medium"
+                >
+                  <option value="">All Positions</option>
+                  {positions.map((pos) => (
+                    <option key={pos} value={pos}>
+                      {pos}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-end">
+                <Button 
+                  onClick={handleAddNew}
+                  className="bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary text-white font-semibold w-full h-11 text-sm shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all hover-lift"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add New Employee
+                </Button>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Employees Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
+        {filtered.length === 0 ? (
+          <div className="col-span-full text-center py-12">
+            <User className="w-12 h-12 text-muted-foreground/50 mx-auto mb-3" />
+            <p className="text-sm text-muted-foreground">No employees found</p>
+          </div>
+        ) : (
+          filtered.map((emp, index) => (
+            <Card 
+              key={emp.id}
+              style={{ animationDelay: `${index * 50}ms` }}
+              className="group border-border bg-card/50 backdrop-blur-sm hover-lift cursor-pointer animate-in fade-in slide-in-from-bottom-3 duration-500"
+              onClick={() => handleView(emp)}
+            >
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center flex-shrink-0">
+                      <User className="w-6 h-6 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-foreground text-sm truncate group-hover:text-primary transition-colors">
+                        {emp.fullName}
+                      </h3>
+                      <p className="text-xs text-muted-foreground font-medium truncate">{emp.position}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="space-y-2 mb-4">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Phone className="w-3.5 h-3.5" />
+                    <span className="truncate">{emp.phone}</span>
+                  </div>
+                  {emp.email && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Mail className="w-3.5 h-3.5" />
+                      <span className="truncate">{emp.email}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-border/50">
+                  <span
+                    className={`text-xs px-2.5 py-1 rounded-full font-semibold ${
+                      emp.status === "active" 
+                        ? "bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20" 
+                        : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
+                    }`}
+                  >
+                    {emp.status === "active" ? "Active" : "Inactive"}
+                  </span>
+                  <Eye className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Modal */}
+      {(selectedEmployee || isAddMode) && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+          <div 
+            className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-in slide-in-from-bottom-4 duration-500"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="sticky top-0 bg-gradient-to-r from-primary/10 via-card to-secondary/10 backdrop-blur-xl border-b border-border p-5 sm:p-6 flex items-center justify-between z-10">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-primary/10">
+                  <User className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-lg sm:text-xl font-bold text-foreground">
+                    {isAddMode ? "Add New Employee" : isViewMode ? formData.fullName : "Edit Employee"}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-muted-foreground">
+                    {isAddMode ? "Create a new employee record" : isViewMode ? "View employee details" : "Update employee information"}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={closeModal}
+                className="p-2 hover:bg-background rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-5 sm:p-6 space-y-6">
+              {isViewMode && !isAddMode ? (
+                /* View Mode */
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <User className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Full Name</p>
+                      </div>
+                      <p className="text-sm font-bold text-foreground">{formData.fullName}</p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Briefcase className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Position</p>
+                      </div>
+                      <p className="text-sm font-bold text-foreground">{formData.position}</p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Phone className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Phone</p>
+                      </div>
+                      <p className="text-sm font-bold text-foreground">{formData.phone}</p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Mail className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Email</p>
+                      </div>
+                      <p className="text-sm font-bold text-foreground">{formData.email || "Not provided"}</p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Calendar className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Date Hired</p>
+                      </div>
+                      <p className="text-sm font-bold text-foreground">{new Date(formData.dateHired).toLocaleDateString()}</p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <FileText className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Daily Rate</p>
+                      </div>
+                      <p className="text-sm font-bold text-foreground">₱{formData.dailyRate?.toLocaleString() || 0}</p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <FileText className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Status</p>
+                      </div>
+                      <span
+                        className={`inline-flex text-xs px-2.5 py-1 rounded-full font-semibold ${
+                          formData.status === "active" 
+                            ? "bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20" 
+                            : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
+                        }`}
+                      >
+                        {formData.status === "active" ? "Active" : "Inactive"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {formData.notes && (
+                    <div className="p-4 rounded-xl bg-background/50 border border-border/50">
+                      <div className="flex items-center gap-2 mb-2">
+                        <FileText className="w-4 h-4 text-primary" />
+                        <p className="text-xs text-muted-foreground font-semibold uppercase tracking-wide">Notes</p>
+                      </div>
+                      <p className="text-sm text-foreground whitespace-pre-wrap">{formData.notes}</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* Edit/Add Mode */
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-semibold block mb-2">
+                        Full Name <span className="text-red-500">*</span>
+                      </label>
+                      <Input
+                        value={formData.fullName}
+                        onChange={(e) => handleChange("fullName", e.target.value)}
+                        placeholder="Enter full name"
+                        className="bg-background border-border h-11"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold block mb-2">Position</label>
+                      <select
+                        value={formData.position}
+                        onChange={(e) => handleChange("position", e.target.value)}
+                        className="w-full px-3 py-2.5 h-11 rounded-xl bg-background border border-border text-foreground font-medium"
+                      >
+                        {POSITIONS.map((pos) => (
+                          <option key={pos} value={pos}>
+                            {pos}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold block mb-2">
+                        Phone <span className="text-red-500">*</span>
+                      </label>
+                      <Input
+                        value={formData.phone}
+                        onChange={(e) => handleChange("phone", e.target.value)}
+                        placeholder="Enter phone number"
+                        className="bg-background border-border h-11"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold block mb-2">Email</label>
+                      <Input
+                        type="email"
+                        value={formData.email || ""}
+                        onChange={(e) => handleChange("email", e.target.value)}
+                        placeholder="Enter email"
+                        className="bg-background border-border h-11"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold block mb-2">Date Hired</label>
+                      <Input
+                        type="date"
+                        value={formData.dateHired}
+                        onChange={(e) => handleChange("dateHired", e.target.value)}
+                        className="bg-background border-border h-11"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold block mb-2">Daily Rate (₱)</label>
+                      <Input
+                        type="number"
+                        value={formData.dailyRate || ""}
+                        onChange={(e) => handleChange("dailyRate", e.target.value ? Number(e.target.value) : 0)}
+                        placeholder="Enter daily rate"
+                        className="bg-background border-border h-11"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-semibold block mb-2">Status</label>
+                      <div className="flex gap-4 mt-3">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={formData.status === "active"}
+                            onChange={() => handleChange("status", "active")}
+                            className="w-4 h-4"
+                          />
+                          <span className="text-sm font-medium">Active</span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            checked={formData.status === "inactive"}
+                            onChange={() => handleChange("status", "inactive")}
+                            className="w-4 h-4"
+                          />
+                          <span className="text-sm font-medium">Inactive</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-semibold block mb-2">Notes</label>
+                    <textarea
+                      value={formData.notes}
+                      onChange={(e) => handleChange("notes", e.target.value)}
+                      placeholder="Add any additional notes..."
+                      className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-foreground font-medium resize-none"
+                      rows={3}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="sticky bottom-0 bg-card/95 backdrop-blur-xl border-t border-border p-5 sm:p-6 flex flex-wrap gap-3">
+              {isViewMode && !isAddMode ? (
+                <>
+                  <Button
+                    onClick={handleEdit}
+                    className="flex-1 bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary text-white font-semibold h-11 shadow-lg shadow-primary/25"
+                  >
+                    <Edit className="w-4 h-4 mr-2" />
+                    Edit Employee
+                  </Button>
+                  <Button
+                    onClick={() => handleDelete(formData.id)}
+                    variant="outline"
+                    className="bg-gradient-to-r from-destructive/10 to-destructive/5 hover:from-destructive/20 hover:to-destructive/15 border-destructive/30 text-destructive font-semibold h-11"
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    onClick={handleSave}
+                    className="flex-1 bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary text-white font-semibold h-11 shadow-lg shadow-primary/25"
+                  >
+                    {isAddMode ? "Create Employee" : "Save Changes"}
+                  </Button>
+                  <Button
+                    onClick={isAddMode ? closeModal : () => setIsViewMode(true)}
+                    variant="outline"
+                    className="bg-transparent border-border font-semibold h-11"
+                  >
+                    Cancel
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
